@@ -7,6 +7,7 @@ CXXFLAGS += -DAPP_LOCAL_VERSION=\"$(VERSION)\"
 # Target binary definitions
 GUI_TARGET = HaikuDVR
 SERVER_TARGET = dvr_server
+UPDATE_TARGET = HaikuDVRUpdateHelper
 # The one place a release changes is the VERSION file: the program (and its update check), the package and the
 # resource all take it from there.
 VERSION := $(shell sed -n 's/.*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' VERSION | head -1)
@@ -82,9 +83,17 @@ HaikuDVR.o: VERSION
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
+# The download window for a newer version (started by HaikuDVR a few seconds after it opens)
+$(UPDATE_TARGET): update_helper.cpp update_helper.rdef
+	$(CXX) -std=c++17 -O2 -Wall -I./compat -I/boot/system/develop/headers/private/interface \
+		-I/boot/system/develop/headers/private/shared -o $(UPDATE_TARGET) update_helper.cpp $(LDFLAGS) -lbe -lshared -lcurl
+	rc -o update_helper.rsrc update_helper.rdef
+	xres -o $(UPDATE_TARGET) update_helper.rsrc
+	mimeset -f $(UPDATE_TARGET)
+
 # Deep system cleaning target
 clean:
-	rm -f *.o *.rsrc *.version.rdef $(GUI_TARGET) $(SERVER_TARGET)
+	rm -f *.o *.rsrc *.version.rdef $(GUI_TARGET) $(SERVER_TARGET) $(UPDATE_TARGET)
 	rm -f $(NAME) *.hpkg
 	rm -rf build
 	$(MAKE) -C libhdhomerun clean
@@ -93,7 +102,7 @@ clean:
 
 
 
-release: all	
+release: all $(UPDATE_TARGET)
 	@[ -n "$(PACKAGE_DIR)" ] || { echo "PACKAGE_DIR is undefined"; exit 1; }
 	rm -rf "./$(PACKAGE_DIR)"
 	mkdir -p $(PACKAGE_DIR)
@@ -107,6 +116,8 @@ release: all
 	cp $(GUI_TARGET) $(PACKAGE_DIR)/apps/$(GUI_TARGET)
 	cp $(SERVER_TARGET) $(PACKAGE_DIR)/servers/$(SERVER_TARGET)
 	cp libhdhomerun/libhdhomerun.so $(LIBDIR)/libhdhomerun.so
+	mkdir -p $(PACKAGE_DIR)/data/HaikuDVR
+	cp $(UPDATE_TARGET) $(PACKAGE_DIR)/data/HaikuDVR/$(UPDATE_TARGET)
 	cp dvr_server.launch $(PACKAGE_DIR)/data/launch/dvr_server
 	ln -s ../apps/$(GUI_TARGET) $(PACKAGE_DIR)/bin/$(GUI_TARGET)
 	ln -s ../../../../apps/$(GUI_TARGET) $(PACKAGE_DIR)/data/deskbar/menu/Applications/$(GUI_TARGET)
