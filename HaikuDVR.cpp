@@ -423,8 +423,8 @@ static int32 BackgroundUpdateChecker(void* data) {
             printf("[DEBUG_UPDATE] Cleaned local target string: '%d.%d.%d'\n", curMajor, curMinor, curRevision);
         }
 
-        int32 currentFlattened = (curMajor * 10000) + (curMinor * 100) + curRevision;
-        int32 remoteFlattened  = (remMajor * 10000) + (remMinor * 100) + remRevision;
+        int32 currentFlattened = (curMajor * 1000000) + (curMinor * 1000) + curRevision;
+        int32 remoteFlattened  = (remMajor * 1000000) + (remMinor * 1000) + remRevision;
 
         if (cfg.debugEnable) {
             printf("[DEBUG_UPDATE] Calculated values for math match -> Local: %d | Remote: %d\n", 
