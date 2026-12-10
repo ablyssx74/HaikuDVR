@@ -980,7 +980,9 @@ public:
         }
 
         size_t endPos = requestStr.find(" ", queryPos);
-        std::string filename = requestStr.substr(queryPos + 26, endPos - (queryPos + 26));
+        // The web page sends the name percent-encoded (encodeURIComponent), so a name with
+        // "&", "," or "'" arrives as %26, %2C or %27 and has to be decoded to find the file.
+        std::string filename = UrlDecodeFilename(requestStr.substr(queryPos + 26, endPos - (queryPos + 26)));
 
         gScheduleLocker.Lock();
         std::string baseDir = gGlobalSaveDirectory;
@@ -1020,7 +1022,7 @@ public:
         }
 
         bool isLocalClient = (clientIpStr == "127.0.0.1" || clientIpStr == "localhost" || clientIpStr == serverIpStr);
-        std::string streamingUrl = "http://" + (serverIpStr.empty() ? GetLiveHttpSystemIP() : serverIpStr) + ":" + std::to_string(port) + "/video/" + filename;
+        std::string streamingUrl = "http://" + (serverIpStr.empty() ? GetLiveHttpSystemIP() : serverIpStr) + ":" + std::to_string(port) + "/video/" + UrlEncodeFilename(filename);
 
         if (isLocalClient) {
             // =========================================================================
