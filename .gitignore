@@ -1,0 +1,4 @@
+
+# Vitruvian build and package
+/out-vitruvian/
+*.deb

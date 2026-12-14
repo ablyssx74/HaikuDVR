@@ -57,9 +57,11 @@ std::map<std::string, ActiveWorkerInfo> gRunningWorkersMap;
 BLocker                                 gRunningWorkersLocker("RunningWorkersLock");
 
 
+#include "vitruvian/hdvr_vos.h"
+
 using json = nlohmann::json;
 
-const char* kSettingsFilePath = "/boot/home/config/settings/HaikuDVR_schedules.json";
+const char* kSettingsFilePath = HVR("/boot/home/config/settings/HaikuDVR_schedules.json");
 
 void ensure_config_dir() {
     BPath path;
@@ -96,7 +98,7 @@ struct RecordingConfig {
 };
 
 std::vector<ScheduleItem> gScheduleList;
-std::string gGlobalSaveDirectory = "/boot/home";
+std::string gGlobalSaveDirectory = HVR("/boot/home");
 BLocker gScheduleLocker;
 bool gFrontendUpdateNotifications = true;
 bool gFrontendDlnaEnable = true;
@@ -194,7 +196,7 @@ void LoadSchedulesFromDisk() {
         gScheduleLocker.Lock();
 
         if (jIn.is_object()) {
-            gGlobalSaveDirectory = jIn.value("save_directory", "/boot/home");
+            gGlobalSaveDirectory = jIn.value("save_directory", HVR("/boot/home"));
 
             // --- BACKEND PRESERVE FRONTEND SETTINGS IN RAM ---
             gFrontendUpdateNotifications = jIn.value("show_update_notifications", true);
@@ -466,7 +468,7 @@ static std::string DecodeHtmlEntities(const std::string& input) {
 
 
 bool IngestMasterXmlToSqlite(const std::string& masterXmlPath) {
-    const std::string dbPath = "/boot/home/config/settings/HaikuDVR/guide.db";
+    const std::string dbPath = HVR("/boot/home/config/settings/HaikuDVR/guide.db");
     sqlite3* db = nullptr;
     if (sqlite3_open(dbPath.c_str(), &db) != SQLITE_OK) {
         std::printf("[DVR DB ERROR] Failed to open database.\n");
@@ -854,32 +856,36 @@ private:
 
     std::string GetSelectedPlayerBinaryPath() {
         // Default fallback path
-        std::string binaryPath = "/boot/system/bin/mpv";
+        std::string binaryPath = HVR("/boot/system/bin/mpv");
 
         // Map player selection (case-insensitive checks) to binary locations
         BString selectedPlayer = gFrontendDefaultPlayer;
         selectedPlayer.ToLower();
 
-        if (selectedPlayer == "htv" && access("/boot/system/bin/hTV", F_OK) == 0) {
-            binaryPath = "/boot/system/bin/hTV";
-        } else if (selectedPlayer == "vlc" && access("/boot/system/bin/vlc", F_OK) == 0) {
-            binaryPath = "/boot/system/bin/vlc";
-        } else if (selectedPlayer == "mediaplayer" && access("/boot/system/apps/MediaPlayer", F_OK) == 0) {
-            binaryPath = "/boot/system/apps/MediaPlayer";
-        } else if (selectedPlayer == "mpv" && access("/boot/system/bin/mpv", F_OK) == 0) {
-            binaryPath = "/boot/system/bin/mpv";
+#ifdef HDVR_VITRUVIAN   // (only these can show a window there)
+        return selectedPlayer == "mediaplayer" ? HVR("/boot/system/apps/MediaPlayer") : HVR("/boot/system/bin/hTV");
+#endif
+
+        if (selectedPlayer == "htv" && access(HVR("/boot/system/bin/hTV"), F_OK) == 0) {
+            binaryPath = HVR("/boot/system/bin/hTV");
+        } else if (selectedPlayer == "vlc" && access(HVR("/boot/system/bin/vlc"), F_OK) == 0) {
+            binaryPath = HVR("/boot/system/bin/vlc");
+        } else if (selectedPlayer == "mediaplayer" && access(HVR("/boot/system/apps/MediaPlayer"), F_OK) == 0) {
+            binaryPath = HVR("/boot/system/apps/MediaPlayer");
+        } else if (selectedPlayer == "mpv" && access(HVR("/boot/system/bin/mpv"), F_OK) == 0) {
+            binaryPath = HVR("/boot/system/bin/mpv");
         } else {
             // Fallback safety check: try requested player path directly, or search common Haiku locations
-            if (access(("/boot/system/bin/" + std::string(gFrontendDefaultPlayer.String())).c_str(), F_OK) == 0) {
-                binaryPath = "/boot/system/bin/" + std::string(gFrontendDefaultPlayer.String());
-            } else if (access("/boot/system/bin/mpv", F_OK) == 0) {
-                binaryPath = "/boot/system/bin/mpv";
-            } else if (access("/boot/system/bin/vlc", F_OK) == 0) {
-                binaryPath = "/boot/system/bin/vlc";
-            } else if (access("/boot/system/bin/hTV", F_OK) == 0) {
-                binaryPath = "/boot/system/bin/hTV";
-            } else if (access("/boot/system/apps/MediaPlayer", F_OK) == 0) {
-                binaryPath = "/boot/system/apps/MediaPlayer";
+            if (access((HVR("/boot/system/bin/") + std::string(gFrontendDefaultPlayer.String())).c_str(), F_OK) == 0) {
+                binaryPath = HVR("/boot/system/bin/") + std::string(gFrontendDefaultPlayer.String());
+            } else if (access(HVR("/boot/system/bin/mpv"), F_OK) == 0) {
+                binaryPath = HVR("/boot/system/bin/mpv");
+            } else if (access(HVR("/boot/system/bin/vlc"), F_OK) == 0) {
+                binaryPath = HVR("/boot/system/bin/vlc");
+            } else if (access(HVR("/boot/system/bin/hTV"), F_OK) == 0) {
+                binaryPath = HVR("/boot/system/bin/hTV");
+            } else if (access(HVR("/boot/system/apps/MediaPlayer"), F_OK) == 0) {
+                binaryPath = HVR("/boot/system/apps/MediaPlayer");
             }
         }
 
@@ -1729,8 +1735,12 @@ private:
         "          <div class='form-group'>\n"
         "            <label for='default-player'>Default Media Player</label>\n"
         "            <select id='default-player'>\n"
+#ifndef HDVR_VITRUVIAN
         "              <option value='MPV'>MPV Media Player</option>\n"
+#endif
+#ifndef HDVR_VITRUVIAN
         "              <option value='VLC'>VLC Media Player</option>\n"
+#endif
         "              <option value='hTV'>hTV App</option>\n"
         "              <option value='MediaPlayer'>Haiku MediaPlayer</option>\n"
         "            </select>\n"
@@ -2407,9 +2417,9 @@ private:
 
 
     bool VerifyAndRefreshGuideCache() {
-        const std::string localPath = "/boot/home/config/settings/HaikuDVR/guide.db";
+        const std::string localPath = HVR("/boot/home/config/settings/HaikuDVR/guide.db");
         // Synchronized perfectly with your frontend's layout timestamp tracker file
-        const std::string cacheControlPath = "/boot/home/config/settings/HaikuDVR/guide_master.xml.cache";
+        const std::string cacheControlPath = HVR("/boot/home/config/settings/HaikuDVR/guide_master.xml.cache");
 
         if (gFrontendDebugEnable) std::printf("[DVR DEBUG] Checking backend time-window cache status...\n");
 
@@ -2453,7 +2463,7 @@ private:
         std::strftime(todayBuf, sizeof(todayBuf), "%Y%m%d", localToday);
         long todayIntKey = std::atol(todayBuf);
 
-        std::string configDirectoryPath = "/boot/home/config/settings/HaikuDVR";
+        std::string configDirectoryPath = HVR("/boot/home/config/settings/HaikuDVR");
         DIR* dir = opendir(configDirectoryPath.c_str());
         if (dir != nullptr) {
             struct dirent* entry;
@@ -2567,7 +2577,7 @@ private:
 
         // 3. GENERATE TARGET INFRASTRUCTURE FILENAMES AND ENDPOINT LINKS
         std::string xmltvUrl = "https://api.hdhomerun.com/api/xmltv?DeviceAuth=" + deviceAuthToken;
-        std::string masterXmlPath = "/boot/home/config/settings/HaikuDVR/guide_master.xml";
+        std::string masterXmlPath = HVR("/boot/home/config/settings/HaikuDVR/guide_master.xml");
 
         if (gFrontendDebugEnable) {
             std::printf("[GUIDE TRACKER] Token match success! Running upstream cURL channel download payload from cloud link: %s\n", xmltvUrl.c_str());
@@ -2674,7 +2684,7 @@ private:
         }
 
         sqlite3* db = nullptr;
-        const char* dbPath = "/boot/home/config/settings/HaikuDVR/guide.db";
+        const char* dbPath = HVR("/boot/home/config/settings/HaikuDVR/guide.db");
 
         if (sqlite3_open(dbPath, &db) != SQLITE_OK) {
             if (db) sqlite3_close(db);
@@ -2789,7 +2799,7 @@ private:
         }
 
         sqlite3* db = nullptr;
-        if (sqlite3_open("/boot/home/config/settings/HaikuDVR/guide.db", &db) != SQLITE_OK) {
+        if (sqlite3_open(HVR("/boot/home/config/settings/HaikuDVR/guide.db"), &db) != SQLITE_OK) {
             if (db) sqlite3_close(db);
             SendJsonResponse(clientFd, 500, "Error", "{\"error\":\"Database open failed\"}");
             return;
@@ -3173,7 +3183,7 @@ private:
         }
 
         if (rootDir.empty()) {
-            rootDir = "/boot/home/Recordings";
+            rootDir = HVR("/boot/home/Recordings");
         }
         std::fflush(stdout);
 

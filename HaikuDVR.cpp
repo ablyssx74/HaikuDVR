@@ -130,8 +130,10 @@ const uint32 MSG_TOGGLE_NOTIFICATIONS       = 'ntfg';
 const uint32 MSG_TOGGLE_DEBUG               = 'dbug';
 
 
+#include "vitruvian/hdvr_vos.h"
+
 using json = nlohmann::json;
-const char* kSettingsFilePath = "/boot/home/config/settings/HaikuDVR_schedules.json";
+const char* kSettingsFilePath = HVR("/boot/home/config/settings/HaikuDVR_schedules.json");
 
 void ensure_config_dir() {
     BPath path;
@@ -147,7 +149,11 @@ struct AppConfig {
     bool dlnaEnable = true; 
     bool debugEnable = false; 
     bool fullscreenEnable = false;
+#ifdef HDVR_VITRUVIAN
+    std::string defaultPlayer = "hTV";
+#else
     std::string defaultPlayer; 
+#endif
 };
 
 AppConfig cfg; 
@@ -221,7 +227,7 @@ struct GuideRowModel {
 };
 
 
-std::string gGlobalSaveDirectory = "/boot/home";
+std::string gGlobalSaveDirectory = HVR("/boot/home");
 std::vector<ScheduleItem> gScheduleList;
 BLocker gScheduleLocker; 
 
@@ -290,12 +296,15 @@ void LoadSchedulesFromDisk() {
         gScheduleLocker.Lock();
         
         if (jIn.is_object()) {
-            gGlobalSaveDirectory        = jIn.value("save_directory", "/boot/home");
+            gGlobalSaveDirectory        = jIn.value("save_directory", HVR("/boot/home"));
             cfg.showUpdateNotifications = jIn.value("show_update_notifications", true);
             cfg.dlnaEnable              = jIn.value("dlna_enable", true);
             cfg.debugEnable             = jIn.value("debug_enable", false);
             cfg.fullscreenEnable 		= jIn.value("enable_fullscreen", false);
             cfg.defaultPlayer           = jIn.value("default_player", "mpv"); 
+#ifdef HDVR_VITRUVIAN   // (mpv and VLC cannot show a window there)
+            if (cfg.defaultPlayer != "MediaPlayer") cfg.defaultPlayer = "hTV";
+#endif
             
             if (jIn.contains("schedules") && jIn["schedules"].is_array()) {
                 gScheduleList.clear();
@@ -327,7 +336,11 @@ void LoadSchedulesFromDisk() {
             cfg.dlnaEnable              = true;
             cfg.debugEnable             = false;
             cfg.fullscreenEnable		= false;
+#ifdef HDVR_VITRUVIAN
+            cfg.defaultPlayer           = "hTV";
+#else
             cfg.defaultPlayer           = "MPV"; 
+#endif
             
             gScheduleList.clear();
             for (const auto& entry : jIn) {
@@ -666,7 +679,7 @@ public:
         fMainAppWindow = mainAppWindow;
         fRecordingDir = recordingDirectory;
         
-        fRecordingsList = new BListView("recordingsListView", B_SINGLE_SELECTION_LIST);
+        fRecordingsList = new HDVR_ListView("recordingsListView", B_SINGLE_SELECTION_LIST);
         fRecordingsList->SetInvocationMessage(new BMessage(MSG_PLAY_RECORDING));
         
         BScrollView* scrollWrapper = new BScrollView("scrollRecs", fRecordingsList, 0, false, true);
@@ -758,13 +771,13 @@ public:
                         } 
 
                         else {
-                            const char* binaryPath = "/boot/system/bin/mpv";
+                            const char* binaryPath = HVR("/boot/system/bin/mpv");
                             if (cfg.defaultPlayer == "VLC") {
-                                binaryPath = "/boot/system/bin/vlc";
+                                binaryPath = HVR("/boot/system/bin/vlc");
                             }
                             // --- ADD hTV OPTION MATCHING ---
                             else if (cfg.defaultPlayer == "hTV") {
-                                binaryPath = "/boot/system/bin/hTV";
+                                binaryPath = HVR("/boot/system/bin/hTV");
                             }
 
                             pid_t processId = fork();
@@ -1593,7 +1606,7 @@ private:
         if (cleanedQuery.Length() < 2) return; 
 
         sqlite3* db = nullptr;
-        const char* dbPath = "/boot/home/config/settings/HaikuDVR/guide.db";
+        const char* dbPath = HVR("/boot/home/config/settings/HaikuDVR/guide.db");
         
         if (sqlite3_open(dbPath, &db) != SQLITE_OK) {
             if (db) sqlite3_close(db);
@@ -3369,7 +3382,7 @@ private:
 	    std::strftime(todayBuf, sizeof(todayBuf), "%Y%m%d", localToday);
 	    long todayIntKey = std::atol(todayBuf);
 	
-	    std::string configDirectoryPath = "/boot/home/config/settings/HaikuDVR";
+	    std::string configDirectoryPath = HVR("/boot/home/config/settings/HaikuDVR");
 	    DIR* dir = opendir(configDirectoryPath.c_str());
 	    if (dir != nullptr) {
 	        struct dirent* entry;
@@ -3900,9 +3913,9 @@ private:
 	    //  CONFIGURATION CORRECTION: SEPARATE MASTER CACHE FROM THE TARGET CHUNK
 	    // =========================================================================
 	
-	    std::string xmlCachePath = "/boot/home/config/settings/HaikuDVR/guide.xml"; 
-	    std::string masterXmlPath = "/boot/home/config/settings/HaikuDVR/guide_master.xml"; 
-	    std::string targetChunkPath = "/boot/home/config/settings/HaikuDVR/guide_" + cleanTargetDate + ".xml"; 
+	    std::string xmlCachePath = HVR("/boot/home/config/settings/HaikuDVR/guide.xml"); 
+	    std::string masterXmlPath = HVR("/boot/home/config/settings/HaikuDVR/guide_master.xml"); 
+	    std::string targetChunkPath = HVR("/boot/home/config/settings/HaikuDVR/guide_") + cleanTargetDate + ".xml"; 
 	
 	    // =========================================================================
 	    // THREAD-SAFE HEADER SYNC PASS (PREVENTS DEADLOCKS SYSTEM-WIDE)
@@ -4034,7 +4047,7 @@ private:
 	    // =========================================================================
 	    //  🎯 SQLITE DB SYNC: AUTO-INGEST & POPULATE BACKEND DATA STRUCTURES
 	    // =========================================================================
-	    std::string dbPath = "/boot/home/config/settings/HaikuDVR/guide.db";
+	    std::string dbPath = HVR("/boot/home/config/settings/HaikuDVR/guide.db");
 	
 	    struct stat dbStat;
 	    bool dbIsEmpty = (stat(dbPath.c_str(), &dbStat) != 0 || dbStat.st_size == 0);
@@ -4120,7 +4133,7 @@ private:
 	                }
 	
 	                if (!downloadUrl.empty()) {
-	                    std::string iconPath = "/boot/home/config/settings/HaikuDVR/icons/" + finalItem.guideName + ".png";
+	                    std::string iconPath = HVR("/boot/home/config/settings/HaikuDVR/icons/") + finalItem.guideName + ".png";
 	                    
 	                    std::ifstream checkFile(iconPath.c_str());
 	                    bool fileExistsOnDisk = checkFile.good();
@@ -4152,7 +4165,7 @@ private:
 	    for (size_t i = 0; i < fLoadedChannels.size(); i++) {
 	        const auto& item = fLoadedChannels[i];
 	
-	        std::string iconPath = "/boot/home/config/settings/HaikuDVR/icons/" + item.guideName + ".png";
+	        std::string iconPath = HVR("/boot/home/config/settings/HaikuDVR/icons/") + item.guideName + ".png";
 	        
 	        std::ifstream checkFile(iconPath.c_str());
 	        bool fileExistsOnDisk = checkFile.good();
@@ -4291,10 +4304,14 @@ public:
     DVRWindow() : BWindow(BRect(150, 150, 1030, 625), "Haiku HDHomeRun DVR Scheduler", B_TITLED_WINDOW, B_ASYNCHRONOUS_CONTROLS) {
         LoadSchedulesFromDisk();
         
+#ifdef HDVR_VITRUVIAN   // (Ablyss Package Manager does the updating)
+        (void)BackgroundUpdateChecker;
+#else
         thread_id updateThread = spawn_thread(BackgroundUpdateChecker, "UpdateCheckerThread", B_NORMAL_PRIORITY, this);
         if (updateThread >= 0) {
             resume_thread(updateThread);
         }
+#endif
 
 		fLastNetworkSyncTime = 0; 
 		// 300,000,000 microseconds = 5 minutes
@@ -4318,9 +4335,11 @@ public:
         BMessage* msgNotifyOn = new BMessage(MSG_TOGGLE_NOTIFICATIONS);
         fNotifyOnItem = new BMenuItem("Enable Update Alerts", msgNotifyOn);        
         fNotifyOnItem->SetMarked(cfg.showUpdateNotifications);
+#ifndef HDVR_VITRUVIAN
         optionsMenu->AddItem(fNotifyOnItem);  
             
         optionsMenu->AddSeparatorItem();          
+#endif
         
         BMessage* msgDebugOn = new BMessage(MSG_TOGGLE_DEBUG);
         fDebugOnItem = new BMenuItem("Enable Debug Mode", msgDebugOn);        
@@ -4397,9 +4416,13 @@ public:
         // --- MATCH CONFIG VALUE FOR CHECKMARK ---
         fPlayerHtvItem->SetMarked(cfg.defaultPlayer == "hTV");
 
+#ifndef HDVR_VITRUVIAN
         optionsMenu->AddItem(fPlayerMpvItem);
+#endif
         optionsMenu->AddItem(fPlayerMediaItem);
+#ifndef HDVR_VITRUVIAN
         optionsMenu->AddItem(fPlayerVlcItem);
+#endif
         // --- INSERT INTO MENU LIST ---
         optionsMenu->AddItem(fPlayerHtvItem);
         
@@ -4547,7 +4570,7 @@ public:
         quickViewBox->SetLabel("Quick View");
         quickViewBox->SetBorder(B_FANCY_BORDER);
 
-		fChannelListView = new BListView(BRect(0, 0, 480, 180), "channel_list", B_SINGLE_SELECTION_LIST);
+		fChannelListView = new HDVR_ListView(BRect(0, 0, 480, 180), "channel_list", B_SINGLE_SELECTION_LIST);
 		fChannelListView->SetSelectionMessage(new BMessage(MSG_CHANNEL_CLICKED));
 		fChannelListView->SetInvocationMessage(new BMessage(MSG_CHANNEL_DOUBLE_CLICKED));
 		        
@@ -4711,6 +4734,9 @@ public:
 			    }
 			
 			    // User clicked "Proceed" -> Notify backend service
+#ifdef HDVR_VITRUVIAN
+			    hdvr_vos::StartRecorder(true);
+#else
 			    BRoster roster;
 			    const char* backendSignature = "x-vnd.haikuhdhomerun-dvr";
 			
@@ -4734,6 +4760,7 @@ public:
 			            _exit(1); 
 			        }
 			    }
+#endif
 			
 			    // --- Dynamic Management of Interactive Secondary Line ---
 			    BMenu* menu = fDlnaOnItem->Menu();
@@ -4800,7 +4827,7 @@ public:
                 fBackendStatusLabel->SetHighColor(activeGreen); 
             } else {
 
-                BEntry serverBinary("/boot/system/servers/dvr_server");                
+                BEntry serverBinary(HVR("/boot/system/servers/dvr_server"));                
                 if (serverBinary.Exists()) {
                     fBackendStatusLabel->SetText("REBOOT REQUIRED");
                     fBackendStatusLabel->SetHighColor(orangeNotice);
@@ -5204,7 +5231,7 @@ public:
                 if (idx >= (int32)fLoadedChannels.size()) break;
 
                 const auto& item = fLoadedChannels[idx];
-                std::string iconPath = "/boot/home/config/settings/HaikuDVR/icons/" + item.guideName + ".png";
+                std::string iconPath = HVR("/boot/home/config/settings/HaikuDVR/icons/") + item.guideName + ".png";
                 
                 std::ifstream checkFile(iconPath.c_str());
                 bool existsOnDisk = checkFile.good();
@@ -5412,6 +5439,9 @@ public:
                 break; 
             }
             
+#ifdef HDVR_VITRUVIAN
+		    hdvr_vos::StartRecorder(true);
+#else
 		    BRoster roster;
 		    const char* backendSignature = "x-vnd.haikuhdhomerun-dvr";
 		
@@ -5436,6 +5466,7 @@ public:
 		            _exit(1); 
 		        }
 		    }
+#endif
 		    break;
 		}
 
@@ -5491,7 +5522,7 @@ public:
                  }
 
                  BMessage launchMessage(B_ARGV_RECEIVED);
-                 launchMessage.AddString("argv", "/boot/system/apps/MediaPlayer");
+                 launchMessage.AddString("argv", HVR("/boot/system/apps/MediaPlayer"));
                  launchMessage.AddString("argv", streamUrl.String());
                  launchMessage.AddInt32("argc", 2);
 
@@ -5508,15 +5539,15 @@ public:
              } 
 
              else {
-                 const char* binaryPath = "/boot/system/bin/mpv";
+                 const char* binaryPath = HVR("/boot/system/bin/mpv");
                  const char* playerName = "mpv";
                  
                  if (cfg.defaultPlayer == "VLC") {
-                     binaryPath = "/boot/system/bin/vlc"; 
+                     binaryPath = HVR("/boot/system/bin/vlc"); 
                      playerName = "VLC";
                  }
                  else if (cfg.defaultPlayer == "hTV") {
-                     binaryPath = "/boot/system/bin/hTV";
+                     binaryPath = HVR("/boot/system/bin/hTV");
                      playerName = "hTV";
                  }
 
@@ -6546,7 +6577,7 @@ void RealTVGuideWindow::MessageReceived(BMessage* message) {
                         }
                         cleanName.Trim();
 
-                        std::string iconPath = "/boot/home/config/settings/HaikuDVR/icons/" + std::string(cleanName.String()) + ".png";
+                        std::string iconPath = HVR("/boot/home/config/settings/HaikuDVR/icons/") + std::string(cleanName.String()) + ".png";
                         
                         std::ifstream checkFile(iconPath.c_str());
                         bool existsOnDisk = checkFile.good();
@@ -6677,6 +6708,9 @@ public:
     DVRApplication() : BApplication("application/x-vnd.haikuhdhomerun-dvr-gui") {}
     
     void ReadyToRun() override {
+#ifdef HDVR_VITRUVIAN
+        hdvr_vos::StartRecorder(false);
+#endif
         DVRWindow* window = new DVRWindow();
         window->Show();        
        if (cfg.fullscreenEnable) window->PostMessage(MSG_OPEN_GUIDE);

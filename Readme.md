@@ -46,5 +46,22 @@ To build.
 make release
 ```
 
+## Vitruvian
+
+Install it with Ablyss Package Manager, which also installs [hTV](https://github.com/ablyssx74/hTV), the player
+HaikuDVR uses there. By hand: install hTV's `-vitruvian` package first, then the `.deb` from the newest
+`-vitruvian` release here with `sudo apt install ./haikudvr_<version>_amd64.deb`. The package installs only on the
+`vos` version it was built on.
+
+To build it (needs `libcurl4-openssl-dev libsqlite3-dev nlohmann-json3-dev`):
+```
+make -f Makefile.vitruvian
+./package-vitruvian.sh
+```
+
+Vitruvian has no launch daemon for programs, so HaikuDVR starts `dvr_server` itself and links it into
+`~/config/settings/boot/launch`, so that recordings are made after a restart without HaikuDVR being opened. The
+built-in update check is off there: Ablyss Package Manager does the updating.
+
 ### Screenshots
 <img align="left"  width="920" height="580" alt="Image" src="https://github.com/user-attachments/assets/91de19fa-97ae-4ddd-ac1c-ab86b4138549" />

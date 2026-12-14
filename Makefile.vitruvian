@@ -1,0 +1,35 @@
+# HaikuDVR on Vitruvian (make -f Makefile.vitruvian, then ./package-vitruvian.sh). Needs the curl, sqlite3 and
+# nlohmann-json development packages.
+VERSION := $(shell sed -n 's/.*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' VERSION | head -1)
+OUT := out-vitruvian
+HEADERS := /system/develop/headers
+CXXFLAGS = -std=c++17 -O3 -w
+CPPFLAGS = -DHDVR_VITRUVIAN -DAPP_LOCAL_VERSION=\"$(VERSION)\" -I./include -I$(HEADERS) -I$(HEADERS)/private/shared \
+	-I$(HEADERS)/private/interface $(shell pkg-config --cflags vos libcurl sqlite3)
+# (the installed library, else the one in the source folder)
+LDFLAGS = -Wl,-rpath,/system/lib/haikudvr:'$$ORIGIN/../libhdhomerun'
+LIBS = -L./libhdhomerun -lhdhomerun $(shell pkg-config --libs vos libcurl sqlite3) -lbe -ltranslation -ltracker \
+	-lnetwork -lshared -lcolumnlistview -lpthread
+
+all: $(OUT)/HaikuDVR $(OUT)/dvr_server
+
+libhdhomerun/libhdhomerun.so:
+	$(MAKE) -C libhdhomerun
+
+$(OUT)/HaikuDVR: HaikuDVR.cpp vitruvian/hdvr_vos.h HaikuDVR.rdef VERSION libhdhomerun/libhdhomerun.so
+	mkdir -p $(OUT)
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) HaikuDVR.cpp -o $@ $(LDFLAGS) $(LIBS)
+	sed -e 's/@V_MAJOR@/$(word 1,$(subst ., ,$(VERSION)))/' -e 's/@V_MIDDLE@/$(word 2,$(subst ., ,$(VERSION)))/' \
+		-e 's/@V_MINOR@/$(word 3,$(subst ., ,$(VERSION)))/' -e 's/@VERSION@/$(VERSION)/' HaikuDVR.rdef > $(OUT)/HaikuDVR.rdef
+	rc -o $(OUT)/HaikuDVR.rsrc $(OUT)/HaikuDVR.rdef
+	xres -o $@ $(OUT)/HaikuDVR.rsrc
+
+$(OUT)/dvr_server: dvr_server.cpp vitruvian/hdvr_vos.h dvr_server.rdef libhdhomerun/libhdhomerun.so
+	mkdir -p $(OUT)
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) dvr_server.cpp -o $@ $(LDFLAGS) $(LIBS)
+	rc -o $(OUT)/dvr_server.rsrc dvr_server.rdef
+	xres -o $@ $(OUT)/dvr_server.rsrc
+
+clean:
+	rm -rf $(OUT)
+	$(MAKE) -C libhdhomerun clean
