@@ -4,7 +4,7 @@
 set -e
 umask 022   # (the folders in the package must not be group-writable)
 cd "$(dirname "$0")"
-ver=$(sed -n 's/.*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' VERSION | head -1)-1
+ver=$(sed -n 's/.*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' VERSION | head -1)-2
 vos=$(dpkg-query -W -f='${Version}' vos)
 root=$(mktemp -d)
 chmod 755 "$root"
@@ -35,6 +35,9 @@ fi
 exit 0
 END
 chmod 755 "$root/DEBIAN/postinst" "$root/DEBIAN/postrm"
+# the entry in the Deskbar's Applications menu
+mkdir -p "$root/system/data/deskbar/menu/Applications"
+ln -s /system/apps/HaikuDVR "$root/system/data/deskbar/menu/Applications/HaikuDVR"
 cat > "$root/DEBIAN/control" <<EOC
 Package: haikudvr
 Version: $ver
