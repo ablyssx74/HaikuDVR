@@ -4,7 +4,7 @@
 set -e
 umask 022   # (the folders in the package must not be group-writable)
 cd "$(dirname "$0")"
-ver=$(sed -n 's/.*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' VERSION | head -1)-2
+ver=$(sed -n 's/.*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' VERSION | head -1)-3
 vos=$(dpkg-query -W -f='${Version}' vos)
 root=$(mktemp -d)
 chmod 755 "$root"
@@ -43,7 +43,7 @@ Package: haikudvr
 Version: $ver
 Architecture: amd64
 Maintainer: ablyssx74 <noreply@users.noreply.github.com>
-Depends: vos (= $vos), htv (>= 1.3.5-2), libcurl4t64, libsqlite3-0, libstdc++6
+Depends: vos (>= 0.7.0+git250), vos (<< 0.8~), htv (>= 1.3.5-2), libcurl4t64, libsqlite3-0, libstdc++6
 Section: video
 Priority: optional
 Description: HaikuDVR, a recorder for HDHomeRun tuners, for Vitruvian
