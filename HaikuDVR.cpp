@@ -4547,14 +4547,13 @@ public:
         quickViewBox->SetLabel("Quick View");
         quickViewBox->SetBorder(B_FANCY_BORDER);
 
-		fChannelListView = new BListView(BRect(0, 0, 480, 180), "channel_list", B_SINGLE_SELECTION_LIST);
+		fChannelListView = new BListView(BRect(0, 0, 480 - B_V_SCROLL_BAR_WIDTH - 4, 150 - 4), "channel_list", B_SINGLE_SELECTION_LIST);
 		fChannelListView->SetSelectionMessage(new BMessage(MSG_CHANNEL_CLICKED));
 		fChannelListView->SetInvocationMessage(new BMessage(MSG_CHANNEL_DOUBLE_CLICKED));
 		        
         fChannelScrollView = new BScrollView("scroll_channels", fChannelListView, B_FOLLOW_LEFT | B_FOLLOW_TOP, 0, false, true);
         
         fChannelScrollView->MoveTo(10, 20);
-        fChannelScrollView->ResizeTo(480, 150);        
         quickViewBox->AddChild(fChannelScrollView);
 
         // =========================================================================
@@ -4564,12 +4563,11 @@ public:
         queuedSchedulesBox->SetLabel("Queued Schedules (💡 Right Click to Delete )");
         queuedSchedulesBox->SetBorder(B_FANCY_BORDER);
 
-        fScheduleListView = new ScheduleListView(BRect(0, 0, 480, 105), "schedule_list");
+        fScheduleListView = new ScheduleListView(BRect(0, 0, 480 - B_V_SCROLL_BAR_WIDTH - 4, 95 - 4), "schedule_list");
         
         // Wrap and map coordinates relative to the inner margin limits of queuedSchedulesBox
         fScheduleScrollView = new BScrollView("scroll_schedules", fScheduleListView, B_FOLLOW_LEFT | B_FOLLOW_TOP, 0, false, true);       
         fScheduleScrollView->MoveTo(10, 20);
-        fScheduleScrollView->ResizeTo(480, 95);
         queuedSchedulesBox->AddChild(fScheduleScrollView);
 
         
